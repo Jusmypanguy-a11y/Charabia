@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Charabia</title>
+</head>
+<body>
+<div id="accueil" style="text-align:center">
+  <h2 style="font-size:30px">Qui joue ?</h2>
+  <input id="nom1" placeholder="Prénom du joueur 1" style="font-size:22px;padding:14px;margin:8px"><br>
+  <input id="nom2" placeholder="Prénom du joueur 2" style="font-size:22px;padding:14px;margin:8px"><br>
+  <h2 style="font-size:30px">Quel thème ?</h2>
+  <select id="theme" style="font-size:22px;padding:14px;margin:8px"></select><br>
+  <textarea id="saisie" placeholder="Écris tes mots, séparés par une virgule" style="display:none;font-size:20px;width:90%;height:120px;margin:10px"></textarea><br>
+  <button id="go" style="font-size:24px;padding:20px;margin:12px">Commencer</button>
+  <p id="erreur" style="font-size:20px;color:#c00"></p>
+</div>
+
+<div id="jeu" style="display:none">
+  <h2 id="score" style="font-size:26px;text-align:center"></h2>
+  <h3 id="tour" style="font-size:28px;text-align:center;color:#d2691e"></h3>
+  <h1 id="mot" style="font-size:48px;text-align:center"></h1>
+  <button id="nv" style="font-size:22px;padding:18px">Nouveau mot</button>
+  <button id="b1" style="font-size:22px;padding:18px">1. Dis le mot</button>
+  <button id="b2" style="font-size:22px;padding:18px" disabled>2. Imite le charabia</button>
+  <button id="re" style="font-size:22px;padding:18px" disabled>Réécouter</button>
+  <br><br>
+  <button id="ok" style="font-size:22px;padding:18px;background:#9be29b" disabled>Trouvé</button>
+  <button id="ko" style="font-size:22px;padding:18px;background:#f4a0a0" disabled>Raté</button>
+  <p id="info" style="font-size:20px"></p>
+  <div id="fin" style="display:none">
+    <button id="rejouer" style="font-size:24px;padding:20px">Rejouer</button>
+    <button id="menu" style="font-size:24px;padding:20px">Menu</button>
+  </div>
+</div>
+
+<script>
+// Pour ajouter un thème : copie une ligne, change le nom et les mots
+const themes = {
+  'Joueurs de foot': ['Messi', 'Ronaldo', 'Mbappé', 'Neymar', 'Haaland', 'Benzema', 'Zidane', 'Maradona', 'Pelé', 'Ronaldinho', 'Salah', 'Modric', 'Griezmann', 'Lewandowski', 'Drogba', "Eto'o", 'Pogba', 'Kanté', 'Henry', 'Iniesta', 'Bellingham', 'Vinicius', 'Lukaku', 'Mahrez', 'Mané'],
+  'Clubs de foot': ['Barcelone', 'Marseille', 'Arsenal', 'Chelsea', 'Liverpool', 'Juventus', 'Naples', 'Milan', 'Inter', 'Lyon', 'Monaco', 'Bayern', 'Dortmund', 'Manchester', 'Atlético', 'Séville', 'Lille', 'Porto', 'Benfica', 'Ajax'],
+  'Animaux': ['lion', 'éléphant', 'girafe', 'crocodile', 'serpent', 'perroquet', 'singe', 'gorille', 'hippopotame', 'zèbre', 'léopard', 'tortue', 'poule', 'chèvre', 'cheval', 'requin', 'dauphin', 'papillon', 'fourmi', 'escargot'],
+  'Fruits': ['mangue', 'ananas', 'banane', 'orange', 'papaye', 'goyave', 'avocat', 'citron', 'pastèque', 'fraise', 'pomme', 'raisin', 'mandarine', 'cerise', 'pêche', 'melon'],
+  'Villes du Congo': ['Brazzaville', 'Pointe-Noire', 'Dolisie', 'Nkayi', 'Owando', 'Ouesso', 'Impfondo', 'Sibiti', 'Madingou', 'Kinkala', 'Mossendjo', 'Djambala', 'Gamboma', 'Makoua', 'Oyo'],
+  'Mots au hasard': ['bonjour', 'chocolat', 'football', 'voiture', 'soleil', 'téléphone', 'fromage', 'maison', 'ballon', 'poisson', 'bicyclette', 'monsieur', 'dimanche', 'cadeau']
+};
+const PERSO = 'Mes mots à moi';
+let liste = [];
+let pioche = [];
+let noms = ['Joueur 1', 'Joueur 2'];
+const MANCHES = 5;
+const accueil = document.getElementById('accueil');
+const jeu = document.getElementById('jeu');
+const nom1 = document.getElementById('nom1');
+const nom2 = document.getElementById('nom2');
+const theme = document.getElementById('theme');
+const saisie = document.getElementById('saisie');
+const erreur = document.getElementById('erreur');
+const go = document.getElementById('go');
+const score = document.getElementById('score');
+const tour = document.getElementById('tour');
+const mot = document.getElementById('mot');
+const nv = document.getElementById('nv');
+const b1 = document.getElementById('b1');
+const b2 = document.getElementById('b2');
+const re = document.getElementById('re');
+const ok = document.getElementById('ok');
+const ko = document.getElementById('ko');
+const fin = document.getElementById('fin');
+const rejouer = document.getElementById('rejouer');
+const menu = document.getElementById('menu');
+const info = document.getElementById('info');
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+let recorder, dernier;
+let points = [0, 0];
+let joueur = 0;
+let nbTours = 0;
+
+function melanger(tab) {
+  const a = tab.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i];
+    a[i] = a[j];
+    a[j] = t;
+  }
+  return a;
+}
+
+function prochainMot() {
+  if (pioche.length === 0) pioche = melanger(liste);
+  return pioche.pop();
+}
+
+function afficher() {
+  score.textContent = noms[0] + ' : ' + points[0] + ' | ' + noms[1] + ' : ' + points[1];
+  const manche = Math.floor(nbTours / 2) + 1;
+  tour.textContent = 'Manche ' + manche + ' sur ' + MANCHES + ' : au tour de ' + noms[joueur];
+}
+
+function nouveauMot() {
+  mot.textContent = prochainMot();
+  info.textContent = '';
+  dernier = null;
+  nv.disabled = false;
+  b1.disabled = false;
+  b2.disabled = true;
+  re.disabled = true;
+  ok.disabled = true;
+  ko.disabled = true;
+}
+
+function finDePartie() {
+  let texte = 'Égalité !';
+  if (points[0] > points[1]) texte = noms[0] + ' gagne !';
+  if (points[1] > points[0]) texte = noms[1] + ' gagne !';
+  tour.textContent = 'Fin de la partie';
+  mot.textContent = texte;
+  info.textContent = '';
+  nv.disabled = b1.disabled = b2.disabled = re.disabled = true;
+  ok.disabled = ko.disabled = true;
+  fin.style.display = 'block';
+}
+
+function verdict(trouve) {
+  if (trouve) points[joueur]++;
+  nbTours++;
+  joueur = 1 - joueur;
+  afficher();
+  if (nbTours >= MANCHES * 2) {
+    finDePartie();
+  } else {
+    nouveauMot();
+  }
+}
+
+function recommencer() {
+  points = [0, 0];
+  joueur = 0;
+  nbTours = 0;
+  fin.style.display = 'none';
+  afficher();
+  nouveauMot();
+}
+
+async function jouer() {
+  await ctx.resume();
+  const src = ctx.createBufferSource();
+  src.buffer = dernier;
+  src.connect(ctx.destination);
+  src.start();
+}
+
+async function enregistrer(btn, texte, message, etape) {
+  ctx.resume();
+  if (recorder && recorder.state === 'recording') {
+    recorder.stop();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [];
+    recorder = new MediaRecorder(stream);
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = async () => {
+      stream.getTracks().forEach(t => t.stop());
+      btn.textContent = texte;
+      try {
+        const blob = new Blob(chunks, { type: recorder.mimeType });
+        dernier = await ctx.decodeAudioData(await blob.arrayBuffer());
+        for (let i = 0; i < dernier.numberOfChannels; i++) {
+          dernier.getChannelData(i).reverse();
+        }
+        nv.disabled = b1.disabled = b2.disabled = re.disabled = false;
+        if (etape === 2) {
+          ok.disabled = ko.disabled = false;
+        }
+        info.textContent = message;
+        jouer();
+      } catch (e) {
+        nv.disabled = b1.disabled = false;
+        info.textContent = 'Erreur : ' + e.message;
+      }
+    };
+    recorder.start();
+    nv.disabled = b1.disabled = b2.disabled = re.disabled = true;
+    ok.disabled = ko.disabled = true;
+    btn.disabled = false;
+    btn.textContent = 'Stop';
+    info.textContent = 'Parle...';
+  } catch (e) {
+    info.textContent = 'Erreur : ' + e.message;
+  }
+}
+
+// Garde ta liste de mots dans le téléphone
+const CLE = 'charabia-mes-mots';
+try {
+  saisie.value = localStorage.getItem(CLE) || '';
+} catch (e) {}
+saisie.oninput = () => {
+  try {
+    localStorage.setItem(CLE, saisie.value);
+  } catch (e) {}
+};
+
+for (const nomTheme in themes) {
+  theme.add(new Option(nomTheme, nomTheme));
+}
+theme.add(new Option(PERSO, PERSO));
+theme.onchange = () => {
+  saisie.style.display = theme.value === PERSO ? 'inline-block' : 'none';
+  erreur.textContent = '';
+};
+go.onclick = () => {
+  if (theme.value === PERSO) {
+    const saisis = saisie.value.split(/[,;\n]+/).map(m => m.trim()).filter(m => m !== '');
+    if (saisis.length < 3) {
+      erreur.textContent = 'Écris au moins 3 mots, séparés par une virgule.';
+      return;
+    }
+    liste = saisis;
+  } else {
+    liste = themes[theme.value];
+  }
+  pioche = melanger(liste);
+  noms = [nom1.value.trim() || 'Joueur 1', nom2.value.trim() || 'Joueur 2'];
+  erreur.textContent = '';
+  accueil.style.display = 'none';
+  jeu.style.display = 'block';
+  recommencer();
+};
+menu.onclick = () => {
+  jeu.style.display = 'none';
+  accueil.style.display = 'block';
+};
+nv.onclick = nouveauMot;
+b1.onclick = () => enregistrer(b1, '1. Dis le mot', 'Écoute le charabia, puis imite-le.', 1);
+b2.onclick = () => enregistrer(b2, '2. Imite le charabia', 'Ça ressemble au mot ? Trouvé ou Raté ?', 2);
+re.onclick = jouer;
+ok.onclick = () => verdict(true);
+ko.onclick = () => verdict(false);
+rejouer.onclick = recommencer;
+</script>
+</body>
+</html>
